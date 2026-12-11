@@ -58,7 +58,7 @@
 
 - **Multimedia Capsules:** Attach photos, videos, and precise locations, complete with full-screen media viewer, EXIF inspection, and built-in compression.
 - **Voice Audio Recordings:** Record voice memos with a live waveform visualizer and inline playback cards in entries.
-- **Smart Organization:** Categorize entries using three distinct tag groups: Spaces, People (`@`), and Topics (`#`).
+- **Smart Organization:** Categorize entries using Spaces, People (`@`), and Topics (`#`) with customizable shapes, icons, images, and a dedicated tag directory.
 - **Soundtracks & Song Library:** Attach streaming music links or import local audio files with built-in waveform scrubbing and trimming.
 - **Variable Typography:** Fine-tune bundled variable fonts (Google Sans Flex, Roboto Flex, Recursive, Shantell Sans) with real-time sliders for weight, optical size, and slant.
 - **Per-Journal Styling:** Customize individual entry cards with bespoke fonts and extract dynamic color palettes directly from attached photos.
@@ -91,6 +91,7 @@ June is localized by community contributors on [Hosted Weblate](https://hosted.w
 - [Wavy Slider](https://github.com/mahozad/wavy-slider)
 - [Koin](https://insert-koin.io/)
 - [Daily You](https://github.com/Demizo/Daily_You)
+- [Tomato](https://github.com/nsh07/Tomato)
 - Maps & Tiles: [OpenStreetMap](https://www.openstreetmap.org/), [OpenFreeMap](https://openfreemap.org/), [CARTO](https://carto.com/), [MapTiler](https://www.maptiler.com/), [Stadia Maps](https://stadiamaps.com/)
 - Fonts: [Google Sans Flex](https://github.com/google/fonts), [Roboto Flex](https://github.com/googlefonts/roboto-flex), [Recursive](https://www.recursive.design/), [Shantell Sans](https://shantellsans.com/)
 

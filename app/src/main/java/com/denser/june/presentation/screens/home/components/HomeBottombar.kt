@@ -1,47 +1,27 @@
 package com.denser.june.presentation.screens.home.components
 
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.BoundsTransform
-import androidx.compose.animation.animateBounds
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
-import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.animation.*
+import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.movableContentOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
+import androidx.compose.runtime.*
+import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.*
 import androidx.compose.ui.layout.LookaheadScope
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.*
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.zIndex
 import com.denser.june.core.R
 import com.denser.june.core.domain.model.enums.TagCategory
-import com.denser.june.core.utils.TagUtils
 import com.denser.june.presentation.screens.home.HomeTab
-import com.denser.june.presentation.utils.TagUiUtils
+import com.denser.june.presentation.utils.*
 import kotlinx.coroutines.launch
 
 private data class HomeFabConfig(
@@ -55,47 +35,29 @@ private data class HomeFabConfig(
 @Composable
 private fun rememberHomeFabConfig(
     currentTab: HomeTab,
-    selectedCategory: TagCategory,
-    activeTag: String?,
-    activeTagName: String?
+    selectedCategory: TagCategory
 ): HomeFabConfig {
-    val activeTagCategory = if (currentTab == HomeTab.Tags && activeTag != null) {
-        TagUtils.getCategoryForTag(activeTag)
-    } else if (currentTab == HomeTab.Tags) {
-        selectedCategory
-    } else {
-        null
-    }
+    val activeCategory = if (currentTab == HomeTab.Tags) selectedCategory else null
 
-    val (containerColor, contentColor, badgeColor) = if (activeTagCategory != null) {
-        val spec = TagUiUtils.getCategoryUiSpec(activeTagCategory)
+    val (containerColor, contentColor, badgeColor) = if (activeCategory != null) {
+        val spec = TagUiUtils.getCategoryUiSpec(activeCategory)
         Triple(spec.containerColor, contentColorFor(spec.containerColor), spec.color)
     } else {
         Triple(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.onPrimary, Color.Transparent)
     }
 
-    val badgeIconRes = when (activeTagCategory) {
+    val badgeIconRes = when (activeCategory) {
         TagCategory.Spaces -> R.drawable.view_cozy_24px_fill
         TagCategory.People -> R.drawable.person_24px_fill
         TagCategory.Topics -> R.drawable.cards_stack_24px_fill
         null -> null
     }
 
-    val contentDescription = when {
-        currentTab == HomeTab.Tags && activeTag != null -> {
-            val cleanTag = activeTagName ?: TagUtils.getCleanTagName(activeTag)
-            when (activeTagCategory) {
-                TagCategory.Spaces -> "New entry in $cleanTag"
-                TagCategory.People -> "New entry with $cleanTag"
-                TagCategory.Topics -> "New entry with #$cleanTag"
-                null -> stringResource(R.string.new_journal)
-            }
-        }
-        currentTab == HomeTab.Tags -> "New entry in ${selectedCategory.label}"
-        else -> stringResource(R.string.new_journal)
-    }
+    val contentDescription = activeCategory?.let {
+        stringResource(R.string.new_param, it.singularLabel)
+    } ?: stringResource(R.string.new_journal)
 
-    return remember(activeTagCategory, activeTag, activeTagName, selectedCategory, containerColor, contentColor, badgeColor, badgeIconRes, contentDescription) {
+    return remember(activeCategory, containerColor, contentColor, badgeColor, badgeIconRes, contentDescription) {
         HomeFabConfig(badgeIconRes, badgeColor, containerColor, contentColor, contentDescription)
     }
 }
@@ -105,35 +67,20 @@ private fun rememberHomeFabConfig(
 fun HomeBottomBar(
     pagerState: PagerState,
     selectedCategory: TagCategory,
-    activeTag: String?,
     onFabClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    /** The name of the person [activeTag] stands for, when it is a person. */
-    activeTagName: String? = null
+    modifier: Modifier = Modifier
 ) {
     val scope = rememberCoroutineScope()
     val animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec<Rect>()
     val boundsTransform = remember {
         BoundsTransform { _, _ -> animationSpec }
     }
-
     val currentTab = HomeTab.entries[pagerState.currentPage]
-    val fabConfig = rememberHomeFabConfig(currentTab, selectedCategory, activeTag, activeTagName)
-
-    val animatedFabContainerColor by animateColorAsState(
-        targetValue = fabConfig.containerColor,
-        animationSpec = tween(durationMillis = 250, easing = FastOutSlowInEasing),
-        label = "fab_container_color"
-    )
-    val animatedFabContentColor by animateColorAsState(
-        targetValue = fabConfig.contentColor,
-        animationSpec = tween(durationMillis = 250, easing = FastOutSlowInEasing),
-        label = "fab_content_color"
-    )
 
     Box(
         modifier = modifier
             .fillMaxWidth()
+            .safeHorizontalInsetsPadding()
             .navigationBarsPadding()
             .padding(bottom = 12.dp)
             .padding(horizontal = 16.dp),
@@ -222,54 +169,82 @@ fun HomeBottomBar(
                 }
             }
 
-            Box(
-                contentAlignment = Alignment.Center,
-            ) {
-                FloatingActionButton(
-                    onClick = onFabClick,
-                    shape = MaterialTheme.shapes.large,
-                    containerColor = animatedFabContainerColor,
-                    contentColor = animatedFabContentColor,
-                ) {
-                    Icon(
-                        painter = painterResource(R.drawable.add_2_24px),
-                        contentDescription = fabConfig.contentDescription,
-                        modifier = Modifier.size(26.dp),
-                    )
-                }
+            HomeFab(
+                currentTab = currentTab,
+                selectedCategory = selectedCategory,
+                onClick = onFabClick
+            )
+        }
+    }
+}
 
-                AnimatedContent(
-                    targetState = fabConfig.badgeIconRes,
-                    transitionSpec = {
-                        fadeIn(tween(200, easing = FastOutSlowInEasing)) +
-                            scaleIn(tween(200, easing = FastOutSlowInEasing), initialScale = 0.25f) togetherWith
-                            fadeOut(tween(200, easing = FastOutSlowInEasing)) +
-                            scaleOut(tween(200, easing = FastOutSlowInEasing), targetScale = 0.25f)
-                    },
-                    label = "fab_badge_swap",
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .offset(x = 2.dp, y = (-2).dp),
-                ) { badgeRes ->
-                    if (badgeRes != null) {
-                        Surface(
-                            shape = CircleShape,
-                            color = fabConfig.badgeColor,
-                            shadowElevation = 3.dp,
-                            modifier = Modifier.size(22.dp)
-                        ) {
-                            Box(
-                                contentAlignment = Alignment.Center,
-                                modifier = Modifier.fillMaxSize()
-                            ) {
-                                Icon(
-                                    painter = painterResource(badgeRes),
-                                    contentDescription = null,
-                                    modifier = Modifier.size(12.dp),
-                                    tint = fabConfig.containerColor,
-                                )
-                            }
-                        }
+@Composable
+private fun HomeFab(
+    currentTab: HomeTab,
+    selectedCategory: TagCategory,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val fabConfig = rememberHomeFabConfig(currentTab, selectedCategory)
+
+    val animatedFabContainerColor by animateColorAsState(
+        targetValue = fabConfig.containerColor,
+        animationSpec = tween(durationMillis = 250, easing = FastOutSlowInEasing),
+        label = "fab_container_color"
+    )
+    val animatedFabContentColor by animateColorAsState(
+        targetValue = fabConfig.contentColor,
+        animationSpec = tween(durationMillis = 250, easing = FastOutSlowInEasing),
+        label = "fab_content_color"
+    )
+
+    Box(
+        modifier = modifier,
+        contentAlignment = Alignment.Center,
+    ) {
+        FloatingActionButton(
+            onClick = onClick,
+            shape = MaterialTheme.shapes.large,
+            containerColor = animatedFabContainerColor,
+            contentColor = animatedFabContentColor,
+        ) {
+            Icon(
+                painter = painterResource(R.drawable.add_2_24px),
+                contentDescription = fabConfig.contentDescription,
+                modifier = Modifier.size(26.dp),
+            )
+        }
+
+        AnimatedContent(
+            targetState = fabConfig.badgeIconRes,
+            transitionSpec = {
+                fadeIn(tween(200, easing = FastOutSlowInEasing)) +
+                    scaleIn(tween(200, easing = FastOutSlowInEasing), initialScale = 0.25f) togetherWith
+                    fadeOut(tween(200, easing = FastOutSlowInEasing)) +
+                    scaleOut(tween(200, easing = FastOutSlowInEasing), targetScale = 0.25f)
+            },
+            label = "fab_badge_swap",
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .offset(x = 2.dp, y = (-2).dp),
+        ) { badgeRes ->
+            if (badgeRes != null) {
+                Surface(
+                    shape = CircleShape,
+                    color = fabConfig.badgeColor,
+                    shadowElevation = 3.dp,
+                    modifier = Modifier.size(22.dp)
+                ) {
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier.fillMaxSize()
+                    ) {
+                        Icon(
+                            painter = painterResource(badgeRes),
+                            contentDescription = null,
+                            modifier = Modifier.size(12.dp),
+                            tint = fabConfig.containerColor,
+                        )
                     }
                 }
             }

@@ -3,9 +3,8 @@ package com.denser.june.presentation.screens.editor
 import com.denser.june.core.domain.model.JournalLocation
 
 import android.net.Uri
-import com.denser.june.core.domain.model.FontVariationConfig
-import com.denser.june.core.domain.model.JournalTheme
-import com.denser.june.core.domain.model.SongDetails
+import com.denser.june.core.domain.model.*
+import com.denser.june.core.domain.model.enums.*
 
 sealed interface EditorAction {
     data class ChangeTitle(val title: String) : EditorAction
@@ -30,6 +29,15 @@ sealed interface EditorAction {
         val people: List<com.denser.june.core.domain.model.JournalPerson>
     ) : EditorAction
     data class SearchTags(val query: String) : EditorAction
+    data class SaveTagCustomization(
+        val existingTag: Tag?,
+        val canonicalName: String,
+        val category: TagCategory,
+        val displayName: String?,
+        val icon: String?,
+        val imageFileName: String?,
+        val shape: TagShape?
+    ) : EditorAction
 
     data class AddPerson(val person: com.denser.june.core.domain.model.JournalPerson) : EditorAction
     data class UpdatePerson(val person: com.denser.june.core.domain.model.JournalPerson) : EditorAction

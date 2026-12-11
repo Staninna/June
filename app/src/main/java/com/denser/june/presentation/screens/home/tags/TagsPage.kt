@@ -1,445 +1,330 @@
 package com.denser.june.presentation.screens.home.tags
 
-import androidx.compose.animation.*
-import androidx.compose.animation.core.spring
-import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.lazy.grid.*
+import androidx.compose.foundation.shape.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
+import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.*
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.*
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.denser.june.core.R
+import com.denser.june.core.domain.model.Tag
 import com.denser.june.core.domain.model.enums.TagCategory
-import com.denser.june.core.domain.model.Journal
-import android.widget.Toast
-import androidx.compose.ui.platform.LocalContext
-import com.denser.june.presentation.screens.editor.components.people.PeopleIndex
-import com.denser.june.presentation.screens.editor.components.people.PersonAvatar
-import com.denser.june.presentation.screens.editor.components.people.PersonDetailSheet
-import com.denser.june.presentation.screens.editor.components.people.PersonHeader
-import com.denser.june.presentation.screens.editor.components.people.openContact
-import com.denser.june.presentation.components.JuneDropdownMenu
-import com.denser.june.presentation.components.JuneDropdownMenuItem
-import com.denser.june.core.domain.model.enums.TimeFormat
-import com.denser.june.core.utils.toLocalDate
-import com.denser.june.presentation.components.journal.DayJournalGroupData
-import com.denser.june.presentation.components.journal.ExportJournalSheet
-import com.denser.june.presentation.components.JunePlaceholderPage
-import com.denser.june.presentation.navigation.AppNavigator
-import com.denser.june.presentation.navigation.Route
-import com.denser.june.presentation.screens.home.components.dayJournalGroup
-import com.denser.june.presentation.components.journal.JournalCard
-import com.denser.june.presentation.components.journal.JournalOptionsSheet
-import com.denser.june.presentation.components.JuneActionSheet
-import com.denser.june.presentation.screens.home.tags.components.FilterBottomSheet
-import com.denser.june.presentation.screens.home.tags.components.FilterFab
-import com.denser.june.presentation.screens.home.tags.components.RenameTagSheet
-import com.denser.june.presentation.utils.TagUiUtils
-import com.denser.june.presentation.utils.UiUtils
-import kotlinx.coroutines.launch
+import com.denser.june.presentation.components.*
+import com.denser.june.presentation.components.tags.*
+import com.denser.june.presentation.navigation.*
+import com.denser.june.presentation.utils.*
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class, ExperimentalMaterial3ExpressiveApi::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
-fun TagsPage() {
-    val viewModel: TagsVM = koinViewModel()
-    val timeFormat by viewModel.timeFormat.collectAsStateWithLifecycle()
-    val is24Hour = timeFormat == TimeFormat.TWENTY_FOUR_HOUR
-
-    val allTags by viewModel.allUniqueTags.collectAsStateWithLifecycle()
-    val selectedCategory by viewModel.selectedCategory.collectAsStateWithLifecycle()
-
-    val primaryTags by viewModel.primaryTags.collectAsStateWithLifecycle()
-    val journals by viewModel.journals.collectAsStateWithLifecycle()
-
-    val selectedPrimaryTag by viewModel.selectedPrimaryTag.collectAsStateWithLifecycle()
-    val tagCounts by viewModel.tagCounts.collectAsStateWithLifecycle()
-    val availableFilters by viewModel.availableFilters.collectAsStateWithLifecycle()
-    val selectedFilters by viewModel.selectedFilters.collectAsStateWithLifecycle()
-    val knownPeople by viewModel.knownPeople.collectAsStateWithLifecycle()
-    val context = LocalContext.current
-
-    val people = remember(knownPeople) { PeopleIndex(knownPeople) }
-    val isPeopleTab = selectedCategory == TagCategory.People
-    val selectedPerson = selectedPrimaryTag?.takeIf { isPeopleTab }?.let(people::personOf)
-    var showPersonSheet by remember { mutableStateOf(false) }
-
+fun TagsPage(
+    viewModel: TagsVM = koinViewModel()
+) {
     val navigator = koinInject<AppNavigator>()
 
-    val dayGroups = remember(journals) {
-        journals?.groupBy { it.dateTime.toLocalDate() }
-            ?.map { (date, journalsOnDay) -> DayJournalGroupData(date, journalsOnDay) }
+    val allTags by viewModel.allTags.collectAsStateWithLifecycle()
+    val selectedCategory by viewModel.selectedCategory.collectAsStateWithLifecycle()
+    val tagsForCategory by viewModel.tagsForCategory.collectAsStateWithLifecycle()
+
+    val currentCategorySpec = TagUiUtils.getCategoryUiSpec(selectedCategory)
+    val layoutClass = LocalJuneLayoutClass.current
+
+    var tagToEdit by remember { mutableStateOf<Tag?>(null) }
+    var showCreateSheet by remember { mutableStateOf(false) }
+    var tagToDelete by remember { mutableStateOf<Tag?>(null) }
+
+    LaunchedEffect(viewModel) {
+        viewModel.createTagEvents.collect {
+            showCreateSheet = true
+        }
     }
 
-    var showRenameDialog by remember { mutableStateOf(false) }
-    var showDeleteDialog by remember { mutableStateOf(false) }
-    var showMenu by remember { mutableStateOf(false) }
-    var showFilterSheet by remember { mutableStateOf(false) }
+    val existingTagNames = remember(allTags) {
+        allTags?.map { it.name }?.toSet() ?: emptySet()
+    }
 
-    var selectedJournalForOptions by remember { mutableStateOf<Journal?>(null) }
-    val scope = rememberCoroutineScope()
+    Column(
+        modifier = Modifier.fillMaxSize(),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        PrimaryTabRow(
+            selectedTabIndex = selectedCategory.ordinal,
+            containerColor = MaterialTheme.colorScheme.surface,
+            divider = {}
+        ) {
+            TagCategory.entries.forEach { category ->
+                val spec = TagUiUtils.getCategoryUiSpec(category)
+                val isSelected = selectedCategory == category
 
-    val filterSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-
-    val hasAvailableFilters = availableFilters.isNotEmpty() || selectedFilters.isNotEmpty()
-    val activeFilterCount = selectedFilters.size
-    val currentCategorySpec = TagUiUtils.getCategoryUiSpec(selectedCategory)
-
-    Box(modifier = Modifier.fillMaxSize()) {
-        Column(modifier = Modifier.fillMaxSize()) {
-            PrimaryTabRow(
-                selectedTabIndex = selectedCategory.ordinal,
-                containerColor = MaterialTheme.colorScheme.surface,
-                divider = {}
-            ) {
-                TagCategory.entries.forEach { category ->
-                    val spec = TagUiUtils.getCategoryUiSpec(category)
-                    val isSelected = selectedCategory == category
-
-                    Tab(
-                        modifier = Modifier.clip(RoundedCornerShape(20.dp)),
-                        selected = isSelected,
-                        onClick = { viewModel.selectCategory(category) },
-                        icon = {
-                            Icon(
-                                painter = painterResource(if (isSelected) spec.filledIconRes else spec.iconRes),
-                                contentDescription = category.label,
-                                modifier = Modifier.size(22.dp)
-                            )
-                        },
-                        text = {
-                            Text(
-                                text = category.label,
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
-                            )
-                        },
-                        selectedContentColor = MaterialTheme.colorScheme.primary,
-                        unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
+                Tab(
+                    modifier = Modifier.clip(RoundedCornerShape(20.dp)),
+                    selected = isSelected,
+                    onClick = { viewModel.selectCategory(category) },
+                    icon = {
+                        Icon(
+                            painter = painterResource(if (isSelected) spec.filledIconRes else spec.iconRes),
+                            contentDescription = category.label,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    },
+                    text = {
+                        Text(
+                            text = category.label,
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
+                        )
+                    },
+                    selectedContentColor = MaterialTheme.colorScheme.primary,
+                    unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
+        }
 
-            if (primaryTags == null) {
+        val gridModifier = if (layoutClass == JuneLayoutClass.Medium) {
+            Modifier.widthIn(max = 760.dp).fillMaxWidth().weight(1f)
+        } else {
+            Modifier.fillMaxWidth().weight(1f)
+        }
+
+        when {
+            tagsForCategory == null -> {
                 JunePlaceholderPage(
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(bottom = UiUtils.BOTTOM_BAR_PADDING),
                     isLoading = true
                 )
-            } else if (primaryTags!!.isNotEmpty()) {
-                LazyRow(
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    items(primaryTags!!, key = { it }) { fullTag ->
-                        val isSelected = selectedPrimaryTag == fullTag
-                        val count = tagCounts[fullTag] ?: 0
-
-                        FilterChip(
-                            selected = isSelected,
-                            onClick = { viewModel.selectPrimaryTag(fullTag) },
-                            modifier = Modifier.height(40.dp),
-                            shape = RoundedCornerShape(16.dp),
-                            leadingIcon = people.personOf(fullTag)?.let { person ->
-                                { PersonAvatar(person, size = 26.dp) }
-                            },
-                            label = {
-                                Text(
-                                    text = if (isPeopleTab) people.text(fullTag) else fullTag,
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    fontWeight = if (isSelected) FontWeight.Medium else FontWeight.Normal
-                                )
-                            },
-                            trailingIcon = {
-                                if (isSelected) {
-                                    Box {
-                                        IconButton(
-                                            onClick = { showMenu = true },
-                                            modifier = Modifier.size(24.dp)
-                                        ) {
-                                            Icon(
-                                                painter = painterResource(R.drawable.more_vert_24px),
-                                                contentDescription = "Options",
-                                                modifier = Modifier.size(18.dp)
-                                            )
-                                        }
-
-                                        JuneDropdownMenu(
-                                            expanded = showMenu,
-                                            onDismissRequest = { showMenu = false },
-                                        ) {
-                                            JuneDropdownMenuItem(
-                                                text = {
-                                                    Text(
-                                                        text = stringResource(
-                                                            if (isPeopleTab) R.string.people_edit else R.string.rename
-                                                        ),
-                                                        style = MaterialTheme.typography.bodyLarge
-                                                    )
-                                                },
-                                                leadingIcon = {
-                                                    Icon(
-                                                        painter = painterResource(R.drawable.edit_24px),
-                                                        contentDescription = null,
-                                                        modifier = Modifier.size(20.dp)
-                                                    )
-                                                },
-                                                onClick = {
-                                                    showMenu = false
-                                                    if (isPeopleTab) showPersonSheet = true else showRenameDialog = true
-                                                }
-                                            )
-                                            JuneDropdownMenuItem(
-                                                text = {
-                                                    Text(
-                                                        text = stringResource(R.string.action_delete),
-                                                        style = MaterialTheme.typography.bodyLarge,
-                                                        color = MaterialTheme.colorScheme.error
-                                                    )
-                                                },
-                                                leadingIcon = {
-                                                    Icon(
-                                                        painter = painterResource(R.drawable.delete_24px),
-                                                        contentDescription = null,
-                                                        modifier = Modifier.size(20.dp),
-                                                        tint = MaterialTheme.colorScheme.error
-                                                    )
-                                                },
-                                                onClick = {
-                                                    showMenu = false
-                                                    showDeleteDialog = true
-                                                }
-                                            )
-                                        }
-                                    }
-                                } else if (count > 0) {
-                                    Surface(
-                                        color = MaterialTheme.colorScheme.surfaceContainerHighest,
-                                        shape = CircleShape,
-                                        modifier = Modifier
-                                            .height(24.dp)
-                                            .defaultMinSize(minWidth = 24.dp)
-                                    ) {
-                                        Box(
-                                            contentAlignment = Alignment.Center,
-                                            modifier = Modifier.padding(horizontal = 8.dp)
-                                        ) {
-                                            Text(
-                                                text = count.toString(),
-                                                style = MaterialTheme.typography.labelSmall,
-                                                fontWeight = FontWeight.Bold,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
-                                        }
-                                    }
-                                }
-                            },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = currentCategorySpec.containerColor,
-                                selectedLabelColor = currentCategorySpec.color,
-                                selectedTrailingIconColor = currentCategorySpec.color,
-                                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                                labelColor = MaterialTheme.colorScheme.onSurface
-                            ),
-                            border = FilterChipDefaults.filterChipBorder(
-                                enabled = true,
-                                selected = isSelected,
-                                borderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f),
-                                borderWidth = 1.dp
-                            )
-                        )
-                    }
-                }
-
-                LazyColumn(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .weight(1f),
-                    contentPadding = PaddingValues(top = 8.dp, bottom = 100.dp),
-                    verticalArrangement = Arrangement.spacedBy(2.dp)
-                ) {
-                    selectedPerson?.let { person ->
-                        item(key = "person_header") {
-                            PersonHeader(
-                                person = person,
-                                entryCount = tagCounts[selectedPrimaryTag] ?: 0,
-                                onEdit = { showPersonSheet = true },
-                                onOpenContact = { lookupKey ->
-                                    if (!openContact(context, lookupKey)) {
-                                        Toast.makeText(context, R.string.people_contact_unavailable, Toast.LENGTH_SHORT).show()
-                                    }
-                                },
-                                modifier = Modifier
-                                    .padding(horizontal = 16.dp)
-                                    .animateItem()
-                            )
-                        }
-                    }
-                    if (journals == null) {
-                        item {
-                            JunePlaceholderPage(
-                                modifier = Modifier.fillParentMaxHeight(0.8f),
-                                isLoading = true
-                            )
-                        }
-                    } else if (journals!!.isEmpty()) {
-                        item {
-                            JunePlaceholderPage(
-                                modifier = Modifier.fillParentMaxHeight(0.8f),
-                                icon = R.drawable.auto_stories_off_24px,
-                                title = stringResource(R.string.no_entries),
-                                subtitle = stringResource(R.string.no_entries_filter_desc)
-                            )
-                        }
-                    } else {
-                        dayGroups?.forEach { dayGroup ->
-                            dayJournalGroup(
-                                date = dayGroup.date,
-                                journals = dayGroup.journals,
-                                is24Hour = is24Hour,
-                                onToggleBookmark = { id -> viewModel.toggleBookmark(id) },
-                                onJournalClick = { journal ->
-                                    navigator.navigateTo(Route.Editor(journal.id), isSingleTop = true)
-                                },
-                                onLongClick = { journal -> selectedJournalForOptions = journal },
-                                modifier = Modifier.padding(horizontal = 16.dp)
-                            )
-                        }
-                    }
-                }
-            } else {
+            }
+            tagsForCategory!!.isEmpty() -> {
                 JunePlaceholderPage(
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(bottom = UiUtils.BOTTOM_BAR_PADDING),
                     icon = currentCategorySpec.iconRes,
                     title = stringResource(R.string.no_tag_category_yet, selectedCategory.label.lowercase()),
-                    subtitle = stringResource(R.string.tag_category_empty_desc, selectedCategory.singularLabel.lowercase())
+                    subtitle = stringResource(currentCategorySpec.descriptionRes)
                 )
             }
-        }
+            else -> {
+                val items = tagsForCategory!!
+                val minCellSize = if (selectedCategory == TagCategory.People) 104.dp else 156.dp
+                val gridGap = if (selectedCategory == TagCategory.People) 0.dp else 6.dp
 
-        AnimatedVisibility(
-            visible = hasAvailableFilters,
-            enter = scaleIn(spring()) + fadeIn(),
-            exit = scaleOut(spring()) + fadeOut(),
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .padding(end = 16.dp, bottom = UiUtils.BOTTOM_BAR_PADDING + 24.dp)
-        ) {
-            FilterFab(
-                activeCount = activeFilterCount,
-                onClick = { showFilterSheet = true }
-            )
-        }
-
-        if (showFilterSheet) {
-            FilterBottomSheet(
-                sheetState = filterSheetState,
-                availableFilters = availableFilters,
-                labelText = people::text,
-                selectedFilters = selectedFilters,
-                onToggle = { viewModel.toggleFilter(it) },
-                onClearAll = { viewModel.clearFilters() },
-                onDismiss = { showFilterSheet = false }
-            )
-        }
-
-        val currentJournalForOptions = remember(selectedJournalForOptions, journals) {
-            val id = selectedJournalForOptions?.id ?: return@remember null
-            (journals ?: emptyList()).find { it.id == id }
-        }
-
-        var journalToExport by remember { mutableStateOf<Journal?>(null) }
-
-        ExportJournalSheet(
-            journal = journalToExport,
-            onDismiss = { journalToExport = null }
-        )
-
-        JournalOptionsSheet(
-            journal = currentJournalForOptions,
-            is24Hour = is24Hour,
-            onDismiss = { selectedJournalForOptions = null },
-            onToggleBookmark = {
-                currentJournalForOptions?.id?.let { viewModel.toggleBookmark(it) }
-            },
-            onToggleLock = {
-                currentJournalForOptions?.id?.let { viewModel.toggleLock(it) }
-            },
-            onExportMarkdown = {
-                journalToExport = currentJournalForOptions
-                selectedJournalForOptions = null
-            },
-            onDeleteOrRestore = {
-                currentJournalForOptions?.let {
-                    if (it.isDeleted) {
-                        viewModel.restoreJournal(it.id)
-                    } else {
-                        viewModel.softDelete(it.id)
+                LazyVerticalGrid(
+                    columns = GridCells.Adaptive(minSize = minCellSize),
+                    modifier = gridModifier,
+                    contentPadding = PaddingValues(
+                        start = 12.dp,
+                        end = 12.dp,
+                        top = 12.dp,
+                        bottom = UiUtils.BOTTOM_BAR_PADDING + 24.dp
+                    ),
+                    horizontalArrangement = Arrangement.spacedBy(gridGap),
+                    verticalArrangement = Arrangement.spacedBy(gridGap)
+                ) {
+                    items(items, key = { it.name }) { tag ->
+                        when (selectedCategory) {
+                            TagCategory.Spaces -> SpaceFolderGridCard(
+                                tag = tag,
+                                onClick = { navigator.navigateTo(Route.TagDetail(tag.name), isSingleTop = true) },
+                                onEdit = { tagToEdit = tag },
+                                onDelete = { tagToDelete = tag }
+                            )
+                            TagCategory.People -> PersonGridCard(
+                                tag = tag,
+                                onClick = { navigator.navigateTo(Route.TagDetail(tag.name), isSingleTop = true) },
+                                onEdit = { tagToEdit = tag },
+                                onDelete = { tagToDelete = tag }
+                            )
+                            TagCategory.Topics -> TopicGridCard(
+                                tag = tag,
+                                onClick = { navigator.navigateTo(Route.TagDetail(tag.name), isSingleTop = true) },
+                                onEdit = { tagToEdit = tag },
+                                onDelete = { tagToDelete = tag }
+                            )
+                        }
                     }
                 }
             }
+        }
+    }
+
+    val personScope = rememberCoroutineScope() // fork: people edit through their own sheet
+    if (tagToEdit?.let { editing -> com.denser.june.presentation.screens.editor.components.people.PersonTagEditSheet(editing.name, personScope, onDismiss = { tagToEdit = null }, onRemove = { tagToDelete = editing; tagToEdit = null }) } == true) Unit // fork: a person's own sheet
+    else if (showCreateSheet || tagToEdit != null) {
+        val editing = tagToEdit
+        TagCustomizationSheet(
+            existingTag = editing,
+            initialCategory = editing?.category ?: selectedCategory,
+            existingTagNames = existingTagNames,
+            onDismiss = {
+                showCreateSheet = false
+                tagToEdit = null
+            },
+            onSave = { result ->
+                viewModel.saveTag(
+                    existingTag = editing,
+                    canonicalName = result.canonicalName,
+                    category = result.category,
+                    displayName = result.displayName,
+                    icon = result.icon,
+                    imageFileName = result.imageFileName,
+                    shape = result.shape
+                )
+                showCreateSheet = false
+                tagToEdit = null
+            }
         )
+    }
 
-        if (showPersonSheet) {
-            val person = selectedPerson
-            if (person == null) {
-                showPersonSheet = false
-            } else {
-                PersonDetailSheet(
-                    person = person,
-                    onSave = viewModel::updatePerson,
-                    onRemove = { showDeleteDialog = true },
-                    onDismiss = { showPersonSheet = false },
-                    removeLabel = stringResource(R.string.people_remove_everywhere),
-                    everyone = knownPeople
-                )
-            }
+    tagToDelete?.let { target ->
+        val (deleteTitle, deleteWarning) = com.denser.june.presentation.screens.editor.components.people.deleteTagTexts(target.name) // fork: removing a person
+        JuneActionSheet(
+            onDismiss = { tagToDelete = null },
+            onConfirm = {
+                viewModel.deleteTag(target.name)
+                tagToDelete = null
+            },
+            title = deleteTitle, // fork: removing a person
+            description = "${stringResource(R.string.about_to_delete)} \"${target.effectiveLabel}\".\n\n$deleteWarning", // fork: removing a person
+            confirmButtonText = stringResource(R.string.action_delete),
+            icon = R.drawable.delete_24px,
+            isDestructive = true
+        )
+    }
+}
+
+@Composable
+private fun SpaceFolderGridCard(
+    tag: Tag,
+    onClick: () -> Unit,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit
+) {
+    var menuExpanded by remember { mutableStateOf(false) }
+
+    TagSpaceCard(
+        tag = tag,
+        onClick = onClick,
+        onLongClick = { menuExpanded = true },
+        modifier = Modifier.fillMaxWidth(),
+        topTrailingContent = {
+            TagCardMenuButton(
+                expanded = menuExpanded,
+                iconSize = 18.dp,
+                onOpen = { menuExpanded = true },
+                onDismiss = { menuExpanded = false },
+                onEdit = onEdit,
+                onDelete = onDelete
+            )
         }
+    )
+}
 
-        if (selectedPrimaryTag != null && allTags != null) {
-            if (showRenameDialog) {
-                RenameTagSheet(
-                    currentTagName = selectedPrimaryTag!!,
-                    category = selectedCategory,
-                    existingTags = allTags!!,
-                    onDismiss = { showRenameDialog = false },
-                    onRename = { newName ->
-                        viewModel.renameCurrentTag(newName)
-                        showRenameDialog = false
-                    }
-                )
-            }
+@Composable
+private fun PersonGridCard(
+    tag: Tag,
+    onClick: () -> Unit,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit
+) {
+    var menuExpanded by remember { mutableStateOf(false) }
 
-            if (showDeleteDialog) {
-                val isPerson = selectedPerson != null
-                val tagName = selectedPerson?.displayName ?: selectedPrimaryTag!!
-                val warning = stringResource(if (isPerson) R.string.people_delete_warning else R.string.delete_tag_warning)
-                JuneActionSheet(
-                    onDismiss = { showDeleteDialog = false },
-                    onConfirm = {
-                        viewModel.deleteCurrentTag()
-                        showDeleteDialog = false
-                    },
-                    title = stringResource(if (isPerson) R.string.people_delete_title else R.string.delete_tag_title),
-                    description = "${stringResource(R.string.about_to_delete)} \"$tagName\".\n\n$warning",
-                    confirmButtonText = stringResource(R.string.action_delete),
-                    icon = R.drawable.delete_24px,
-                    isDestructive = true
-                )
-            }
+    TagPersonTile(
+        tag = tag,
+        onClick = onClick,
+        onLongClick = { menuExpanded = true },
+        modifier = Modifier.fillMaxWidth(),
+        avatarOverlayContent = {
+            TagActionsDropdownMenu(
+                expanded = menuExpanded,
+                onDismiss = { menuExpanded = false },
+                onEdit = onEdit,
+                onDelete = onDelete
+            )
         }
+    )
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun TopicGridCard(
+    tag: Tag,
+    onClick: () -> Unit,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit
+) {
+    var menuExpanded by remember { mutableStateOf(false) }
+
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(20.dp))
+            .combinedClickable(onClick = onClick, onLongClick = { menuExpanded = true }),
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            TagAvatar(tag = tag, size = 42.dp)
+            Text(
+                text = tag.effectiveLabel,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
+            TagCardMenuButton(
+                expanded = menuExpanded,
+                iconSize = 16.dp,
+                onOpen = { menuExpanded = true },
+                onDismiss = { menuExpanded = false },
+                onEdit = onEdit,
+                onDelete = onDelete
+            )
+        }
+    }
+}
+
+@Composable
+private fun TagCardMenuButton(
+    expanded: Boolean,
+    iconSize: androidx.compose.ui.unit.Dp,
+    onOpen: () -> Unit,
+    onDismiss: () -> Unit,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit
+) {
+    Box {
+        IconButton(
+            onClick = onOpen,
+            modifier = Modifier.size(28.dp)
+        ) {
+            Icon(
+                painter = painterResource(R.drawable.more_vert_24px),
+                contentDescription = null,
+                modifier = Modifier.size(iconSize),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        TagActionsDropdownMenu(
+            expanded = expanded,
+            onDismiss = onDismiss,
+            onEdit = onEdit,
+            onDelete = onDelete
+        )
     }
 }

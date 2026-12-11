@@ -42,3 +42,41 @@ internal fun EditorState.withKnownPeople(known: List<JournalPerson>): EditorStat
 /** The person as the journal knew them before an edit: on this entry, or on any other. */
 internal fun EditorState.personWithId(id: String): JournalPerson? =
     people.firstOrNull { it.id == id } ?: knownPeople.firstOrNull { it.id == id }
+
+/**
+ * The entry's labels as upstream's tag sheet picks them: its tags, then each person as `@<id>`.
+ * People are filed under that label, so they show and toggle in the sheet like any People tag.
+ */
+internal val EditorState.labelKeys: List<String>
+    get() = com.denser.june.core.domain.model.labelKeys(tags, people)
+
+/**
+ * The tag library for upstream's tag sheet: the journal's tags, plus the people on this entry who
+ * are not stored yet, so they show by name too.
+ */
+internal val EditorState.labelLibrary: List<com.denser.june.core.domain.model.Tag>
+    get() {
+        val listed = availableTags.mapTo(HashSet()) { it.name }
+        val unlisted = people.filter { it.key !in listed }.map { person ->
+            com.denser.june.core.domain.model.Tag(
+                name = person.key,
+                category = com.denser.june.core.domain.model.enums.TagCategory.People,
+                displayName = person.name.trim(),
+            )
+        }
+        return availableTags + unlisted
+    }
+
+/**
+ * The tags and people picked in upstream's tag sheet: a label `@<id>` is that person, anything
+ * else stays a tag (an `@name` among them becomes a person in [withLabels]).
+ */
+internal fun EditorState.splitLabelKeys(labels: List<String>): Pair<List<String>, List<JournalPerson>> {
+    val tags = mutableListOf<String>()
+    val picked = mutableListOf<JournalPerson>()
+    for (label in labels) {
+        val person = if (JournalPerson.isPersonLabel(label)) personWithId(JournalPerson.nameFromLabel(label)) else null
+        if (person != null) picked += person else tags += label
+    }
+    return tags to picked
+}

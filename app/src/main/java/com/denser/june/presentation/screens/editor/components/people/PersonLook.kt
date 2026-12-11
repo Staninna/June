@@ -46,6 +46,14 @@ import org.koin.compose.koinInject
  */
 val LocalPeople = compositionLocalOf<Map<String, JournalPerson>> { emptyMap() }
 
+/**
+ * The person a People tag stands for, as the journal knows them now, or null for any other tag.
+ * People are filed under `@<id>`, so upstream's tag screens show them through this.
+ */
+@Composable
+fun personOfTag(tagName: String): JournalPerson? =
+    if (JournalPerson.isPersonLabel(tagName)) LocalPeople.current[JournalPerson.nameFromLabel(tagName)] else null
+
 /** This person as the journal knows them now, or as given when it does not (yet). */
 @Composable
 fun JournalPerson.asKnown(): JournalPerson = LocalPeople.current[id] ?: this

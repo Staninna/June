@@ -1,10 +1,6 @@
 package com.denser.june.presentation.screens.editor
 
-import com.denser.june.core.domain.model.FontVariationConfig
-import com.denser.june.core.domain.model.JournalLocation
-import com.denser.june.core.domain.model.JournalTheme
-import com.denser.june.core.domain.model.SongDetails
-import com.denser.june.core.domain.model.SongFetchProgress
+import com.denser.june.core.domain.model.*
 import com.denser.june.core.domain.model.enums.EditorLayoutDirection
 import com.denser.june.core.domain.model.enums.TimeFormat
 import com.denser.june.core.utils.getTodayAtMidnight
@@ -18,8 +14,9 @@ data class EditorState(
     val images: List<String> = emptyList(),
     val location: JournalLocation? = null,
     val songDetails: SongDetails? = null,
-    val audios: List<com.denser.june.core.domain.model.JournalAudio> = emptyList(),
+    val audios: List<JournalAudio> = emptyList(),
     val tags: List<String> = emptyList(),
+    val availableTags: List<Tag> = emptyList(),
     val tagSuggestions: List<String> = emptyList(),
     val people: List<com.denser.june.core.domain.model.JournalPerson> = emptyList(),
     val knownPeople: List<com.denser.june.core.domain.model.JournalPerson> = emptyList(),
@@ -77,4 +74,6 @@ data class EditorState(
                 location != null ||
                 tags.isNotEmpty() ||
                 people.isNotEmpty()
+    val isPristineBlank: Boolean
+        get() = journalId == null && !isDirty && !hasContent
 }

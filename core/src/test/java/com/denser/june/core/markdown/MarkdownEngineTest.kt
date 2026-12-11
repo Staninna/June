@@ -307,4 +307,24 @@ class MarkdownEngineTest {
         assertEquals("Voice and Music", parsed.title)
         assertEquals("Recording memories today.", parsed.content)
     }
+
+    @Test
+    fun testFrontmatterTagsAreTrimmedAndClampedWithoutLosingSpaces() {
+        val raw = """
+            ---
+            title: "Tagged Note"
+            tags: ["  travel  ", "@Alice Smith", "#Road Trip", "   ", "this_tag_is_definitely_much_longer_than_25_chars"]
+            ---
+
+            Hello world
+        """.trimIndent()
+
+        val parsed = MarkdownEngine.fromMarkdown(raw)
+        // fork: an `@name` tag is a person on the entry, with the spaces in their name
+        assertEquals(
+            listOf("travel", "#Road_Trip", "this_tag_is_definitely_mu"),
+            parsed.tags
+        )
+        assertEquals(listOf("Alice Smith"), parsed.people.map { it.name })
+    }
 }

@@ -59,6 +59,7 @@ import com.denser.june.presentation.components.JuneBackButton
 import com.denser.june.presentation.components.JuneConnectedItem
 import com.denser.june.presentation.components.JuneDateTimePicker
 import com.denser.june.presentation.components.JuneDateTimePickerMode
+import com.denser.june.presentation.components.JuneScaffold
 import com.denser.june.presentation.components.JuneTopAppBar
 import com.denser.june.presentation.navigation.AppNavigator
 import kotlinx.coroutines.launch
@@ -114,7 +115,7 @@ fun ReminderScreen() {
     val undoLabel = stringResource(R.string.reminder_undo)
     val testSentMessage = stringResource(R.string.reminder_test_sent)
 
-    Scaffold(
+    JuneScaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
@@ -128,8 +129,7 @@ fun ReminderScreen() {
     ) { padding ->
         LazyColumn(
             modifier = Modifier
-                .fillMaxSize()
-                .padding(top = padding.calculateTopPadding()),
+                .fillMaxSize(),
             contentPadding = PaddingValues(
                 start = 16.dp,
                 end = 16.dp,

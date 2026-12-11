@@ -1,15 +1,21 @@
 package com.denser.june.core.data.repository
 
 import com.denser.june.core.data.database.converters.JournalTypeConverters
+import com.denser.june.core.data.database.journal.DeletedTagTombstone
 import com.denser.june.core.data.database.journal.JournalDao
 import com.denser.june.core.data.database.journal.JournalEntity
 import com.denser.june.core.domain.model.Journal
 import com.denser.june.core.domain.model.JournalPerson
+import com.denser.june.core.domain.model.Tag
+import com.denser.june.core.domain.model.enums.TagCategory
+import com.denser.june.core.domain.model.nameAmong
+import com.denser.june.core.domain.model.sharedNames
 import com.denser.june.core.domain.model.distinctPeople
 import com.denser.june.core.domain.model.renameMentions
 import com.denser.june.core.domain.model.resolvePeople
 import com.denser.june.core.domain.model.unifyPeople
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
@@ -33,6 +39,28 @@ internal class JournalPeopleStore(private val journalDao: JournalDao) {
                 .filter { it.name.isNotBlank() }
                 .toList()
                 .distinctPeople()
+        }
+
+    /**
+     * [tags] as upstream's tag screens show them, with people by name. A person is filed under
+     * `@<id>`, so the person's name (with their main label when the name is shared) becomes the
+     * tag's display name; their look is the person's own. With [onlyKnownPeople], People tags
+     * that stand for no one on an unlocked entry (a person tag left over from sync, or an `@name`
+     * tag made outside an entry) are left out, as people only exist on entries.
+     */
+    fun namedTags(tags: Flow<List<Tag>>, onlyKnownPeople: Boolean): Flow<List<Tag>> =
+        combine(tags, knownPeople()) { list, known ->
+            val byKey = known.associateBy { it.key }
+            val shared = known.sharedNames()
+            list.mapNotNull { tag ->
+                if (tag.category != TagCategory.People && !JournalPerson.isPersonLabel(tag.name)) return@mapNotNull tag
+                val person = byKey[tag.name]
+                when {
+                    person != null -> tag.copy(category = TagCategory.People, displayName = person.nameAmong(shared))
+                    onlyKnownPeople -> null
+                    else -> tag
+                }
+            }
         }
 
     /**
@@ -112,6 +140,8 @@ internal class JournalPeopleStore(private val journalDao: JournalDao) {
         }
         journalDao.deleteTagCrossRefs(key)
         journalDao.deleteTag(key)
+        // tags sync on their own too: the tombstone keeps other devices from bringing it back
+        journalDao.insertTagTombstone(DeletedTagTombstone(key, timestamp))
         return updated
     }
 }

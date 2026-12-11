@@ -7,6 +7,7 @@ import com.denser.june.core.domain.model.Journal
 import com.denser.june.core.domain.model.withUnifiedPeople
 import com.denser.june.core.domain.model.JournalLocation
 import com.denser.june.core.domain.model.SongDetails
+import com.denser.june.core.utils.TagUtils
 import kotlinx.serialization.Serializable
 import java.io.File
 import java.time.Instant
@@ -230,6 +231,28 @@ object MarkdownEngine {
         frontmatter?.tags?.let { combinedTags.addAll(it) }
         frontmatter?.tag?.let { if (it.isNotBlank() && !combinedTags.contains(it)) combinedTags.add(it) }
 
+        val normalizedTags = combinedTags
+            .mapNotNull { raw ->
+                val clean = raw.trim().replace(Regex("[\\n\\r\\t]+"), " ").trim()
+                if (clean.isBlank()) {
+                    null
+                } else {
+                    val canonical = when {
+                        // fork: `@name` is a person, whose name keeps its spaces
+                        clean.startsWith("@") -> clean.drop(1).trim().trimStart('@', '#').replace(Regex("\\s+"), " ")
+                            .takeIf { it.isNotBlank() }?.let { "@" + it.take(TagUtils.PERSON_CHARACTER_LIMIT) }
+                        clean.startsWith("#") -> {
+                            val prefix = clean.first()
+                            val body = clean.drop(1).trim().trimStart('@', '#').replace(Regex("\\s+"), "_")
+                            if (body.isBlank()) null else "$prefix$body"
+                        }
+                        else -> clean
+                    }
+                    if (canonical?.startsWith("@") == true) canonical else canonical?.take(TagUtils.TAG_CHARACTER_LIMIT) // fork: people are full names
+                }
+            }
+            .distinct()
+
         val createdAt = parseDate(frontmatter?.createdAt ?: frontmatter?.created)
         val updatedAt = parseDate(frontmatter?.updatedAt ?: frontmatter?.updated)
         val dateTime = parseDate(frontmatter?.dateTime ?: frontmatter?.date)
@@ -244,7 +267,7 @@ object MarkdownEngine {
             images = images,
             location = frontmatter?.location,
             songDetails = frontmatter?.song,
-            tags = combinedTags.distinct(),
+            tags = normalizedTags,
             people = frontmatter?.people.orEmpty()
                 .filter { it.isNotBlank() }
                 .map { com.denser.june.core.domain.model.JournalPerson.named(it) },
